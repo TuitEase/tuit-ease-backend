@@ -1,0 +1,87 @@
+
+# vscode 
+.vscode/
+*.code-workspace
+
+# idea
+.idea
+
+# test client
+rest_client.http
+http-client.env.json
+
+# Django-specific files
+*.logs
+logs
+.logs
+*.pot
+*.pyc
+__pycache__/
+local_settings.py
+db.sqlite3
+
+*database.sqlite3
+.database
+.sqlite3
+
+# Virtual Environment
+venv/
+
+# IDE-specific files (e.g., PyCharm)
+.idea/
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# Test coverage
+.coverage
+
+# Build and packaging
+.tox/
+.eggs/
+dist/
+build/
+*.egg-info/
+
+# Static files (if collected into a separate directory during deployment)
+# If your static files are collected into a 'staticfiles' directory, you might want to ignore it.
+*staticfiles/
+staticfiles
+./backend/staticfiles
+
+
+# Media files (user-uploaded files)
+media/
+
+# Logs
+logs/
+
+#docs 
+docs/
+
+# Environment variables file
+.env
+
+#pytest
+.pytest_cache/
+
+# Celery beat schedule file
+*celerybeat-schedule
+
+*data.txt
+
+*file.txt
+file.txt
+file*.txt
+
+.venv
+uv.lock
+
+backend/celerybeat-schedule
+backend/celerybeat-schedule-shm
+backend/celerybeat-schedule-wal
+
+schema_debug.txt
+
+fire_base_secrets.json
