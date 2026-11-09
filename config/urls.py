@@ -1,6 +1,10 @@
 from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
+from django.core.mail import send_mail
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 
 from bookings import views as booking_views
 from classes import views as class_views
@@ -11,7 +15,28 @@ from admin import views as admin_views
 router = DefaultRouter()
 router.register("host/classes", class_views.ClassEventViewSet, basename="host-classes")
 
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def test_send_email(request):
+    email = "ogennaisrael98@gmail.com"
+
+    sent = send_mail(
+        subject="Test send Email",
+        message="Hello to you",
+        from_email="ogennaisrael@gmail.com",
+        fail_silently=False,
+        recipient_list=[email,]
+    )
+    if sent != 1:
+        return Response({'detail': "failed"}, status=400)
+    return Response({"detail": "sent"}, status=202)
+    
+
+
+
 urlpatterns = [
+    path("test_email/", test_send_email),
     path("admin/", admin.site.urls),
     path("api/", include("hosts.urls")),
     path("api/", include(router.urls)),

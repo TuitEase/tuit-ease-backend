@@ -177,7 +177,7 @@ def request_password_reset(request):
                     "It expires in 10 minutes. If you did not request a password reset, "
                     "you can ignore this email."
                 ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
+                from_email="ogennaisrael@gmail.com",
                 recipient_list=[user.email],
                 fail_silently=False,
             )
