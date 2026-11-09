@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.test import override_settings
 from django.utils import timezone
 
 from bookings.models import Booking
@@ -103,8 +104,19 @@ def test_installment_reminders_escalate_once_per_day(make_class):
     second = booking.installments.get(number=2)
     second.due_date = timezone.localdate()  # due today
     second.save()
-    assert send_installment_reminders() == 1
-    assert send_installment_reminders() == 0  # not twice on the same day
+    with override_settings(
+        WHATSAPP_PAYMENT_TEMPLATE_APPROVED=False,
+        WHATSAPP_PAYMENT_TEMPLATE_NAME="",
+    ):
+        assert send_installment_reminders() == 0  # no unapproved free-form payment messages
+    with override_settings(
+        WHATSAPP_PAYMENT_TEMPLATE_APPROVED=True,
+        WHATSAPP_PAYMENT_TEMPLATE_NAME="payment_due",
+        WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE="en",
+    ):
+        assert send_installment_reminders() == 1
+        assert send_installment_reminders() == 0  # not twice on the same day
+        dispatch_due_reminders()
     assert MessageLog.objects.filter(body__contains="is due today").exists()
 
 

@@ -23,6 +23,8 @@ class Host(models.Model):
     reminder_overrides = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    suspended = models.BooleanField(default=False)
+
     
     def __str__(self):
         return self.business_name

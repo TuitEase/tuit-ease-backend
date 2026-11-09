@@ -61,7 +61,6 @@ def verify_transaction(reference):
         raise PaystackError("Could not verify the payment right now.") from exc
     if not resp.ok or not data.get("status"):
         raise PaystackError(data.get("message", "Verification failed."))
-    print(f"Response Data: {data}")
     return data["data"]  # status, amount (kobo), reference ...
 
 

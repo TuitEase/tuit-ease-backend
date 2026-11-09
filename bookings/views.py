@@ -5,6 +5,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.db.models import Q, Sum, Count
 from django.utils import timezone
+from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -20,6 +21,7 @@ from reminders.summary import (
     build_student_booking_summary, build_payment_summary, build_student_message_summary
 )
 from reminders.models import Reminder
+from reminders.tasks import dispatch_due_reminders
 
 from .models import Attendance, Booking
 from .services import cancel_booking, get_student, paginate_queryset
@@ -185,6 +187,9 @@ def resend_now(request, pk):
     reminder.status = Reminder.Status.PENDING
     reminder.scheduled_for = timezone.now()
     reminder.save(update_fields=['status', "scheduled_for"])
+    
+    transaction.on_commit(lambda: dispatch_due_reminders.delay())
+
     return Response({'scheduled': True})
 
 @api_view(["POST"])
@@ -194,6 +199,11 @@ def remind_now(request, pk):
     if booking.balance > 0:
         inst = booking.installments.filter(status="pending").order_by("number").first()
         amount = inst.amount if inst else booking.balance
+        # only remind if the payment is due
+        if inst.due_date and inst.due_date > timezone.now().date():
+            # don't send a reminder if the next installment isn't due yet
+            # return true so the clint doesn't break on pending installment dates
+            return Response({"sent": True})
         result = send_templated(
             "payment_due", booking, extra={"installment_amount": f"₦{amount:,.0f}", "due_phrase": "now"}
         )

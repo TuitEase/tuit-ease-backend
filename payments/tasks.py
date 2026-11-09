@@ -1,15 +1,20 @@
 from datetime import timedelta
+import logging
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from celery import shared_task
+from django.conf import settings
 from django.utils import timezone
 
 from bookings.models import Booking
-from reminders.services import send_templated
+from reminders import templates
+from reminders.messaging import payment_template_is_configured
+from reminders.services import queue_payment_due_reminder
 
 from .models import Installment
 
-# Days relative to the due date on which we nudge: the day before, the day itself, then escalating.
 NUDGE_OFFSETS = [-1, 0, 1, 3, 7]
+logger = logging.getLogger(__name__)
 
 
 def phrase_for(offset_days: int) -> str:
@@ -22,31 +27,34 @@ def phrase_for(offset_days: int) -> str:
 
 @shared_task
 def send_installment_reminders():
-    """Politely chase instalments that are due or overdue, at most once per day each."""
+    """Queue due-payment reminders through the shared Reminder dispatcher."""
+    if not payment_template_is_configured():
+        return 0
+
     today = timezone.localdate()
-    sent = 0
+    queued = 0
     pending = Installment.objects.filter(
         status=Installment.Status.PENDING,
         booking__status__in=[Booking.Status.ACTIVE, Booking.Status.PENDING_PAYMENT],
-        due_date__lte=today + timedelta(days=1),
-        due_date__gte=today - timedelta(days=7),
-    ).select_related("booking__student", "booking__class_event__host")
-    for inst in pending:
-        if inst.last_reminded_on == today:
+        due_date__lte=today + timedelta(days=3),
+        due_date__gte=today - timedelta(days=9),
+    ).select_related(
+        "booking__student",
+        "booking__class_event__host",
+    )
+    for installment in pending:
+        host = installment.booking.class_event.host
+        if not templates.is_enabled("payment_due", host):
             continue
-        offset = (today - inst.due_date).days
+        try:
+            local_today = timezone.now().astimezone(
+                ZoneInfo(host.timezone or settings.TIME_ZONE)
+            ).date()
+        except ZoneInfoNotFoundError:
+            logger.error("Skipping installment reminder %s: invalid host timezone.", installment.pk)
+            continue
+        offset = (local_today - installment.due_date).days
         if offset not in NUDGE_OFFSETS:
             continue
-        send_templated(
-            "payment_due",
-            inst.booking,
-            extra={
-                "installment_amount": f"₦{inst.amount:,.0f}",
-                "due_phrase": phrase_for(offset),
-            },
-        )
-        inst.reminders_sent += 1
-        inst.last_reminded_on = today
-        inst.save(update_fields=["reminders_sent", "last_reminded_on"])
-        sent += 1
-    return sent
+        queued += int(queue_payment_due_reminder(installment))
+    return queued

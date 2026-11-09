@@ -6,6 +6,7 @@ from bookings import views as booking_views
 from classes import views as class_views
 from payments import views as payment_views
 from reminders import views as reminder_views
+from admin import views as admin_views
 
 router = DefaultRouter()
 router.register("host/classes", class_views.ClassEventViewSet, basename="host-classes")
@@ -38,7 +39,12 @@ urlpatterns = [
     path("api/host/payments/", payment_views.payment_detail),
     path("api/host/payments/classes/", payment_views.payment_detail_cls_by_cls),
     path("api/host/payments/pending/", payment_views.pending_payment_detail),
-    path("api/host/payments/stats/", payment_views.stats),
+    path("api/host/payments/report/summary/", payment_views.summary),
+    path("api/host/payments/report/monthly/", payment_views.monthly_collections),
+    path("api/host/payments/report/classes/", payment_views.class_ranking),
+    path("api/host/payments/report/overdue/", payment_views.overdue),
+    path("api/host/payments/report/reminders/preview/", payment_views.reminder_preview),
+    path("api/host/payments/report/reminders/send/", payment_views.send_overdue_reminders),
     path("api/host/fee-preview/", payment_views.fee_preview_view),
 
     # public: pricing
@@ -54,4 +60,10 @@ urlpatterns = [
     # webhooks
     path("api/webhooks/paystack/", payment_views.paystack_webhook),
     path("api/webhooks/whatsapp/", reminder_views.whatsapp_webhook),
+
+    # admin
+    path("api/admin/login/", admin_views.admin_login),
+    path("api/admin/summary/", admin_views.admin_stats),
+    path("api/admin/host/summary/", admin_views.admin_host_stats),
+    path("api/admin/host/<int:pk>/suspend/", admin_views.admin_host_suspend),
 ]

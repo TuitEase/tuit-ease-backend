@@ -5,6 +5,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.db import transaction
 from rest_framework import status
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.pagination import CursorPagination
@@ -18,6 +19,7 @@ from . import templates
 from .models import Reminder
 from .services import booking_context
 from .services import handle_inbound_message
+from .tasks import dispatch_due_reminders
 
 
 
@@ -319,8 +321,8 @@ def announcement_preview(request, pk):
     return Response({
         "rendered_text": rendered,
         "template_name": "class_update",
-        "in_template": True,
-        "template_approved": True,
+        "in_template": False,
+        "template_approved": False,
     })
 
 
@@ -332,11 +334,14 @@ def retry_message(request, pk):
         status=Reminder.Status.FAILED,
         handled_at__isnull=True,
     ).update(status=Reminder.Status.PENDING, scheduled_for=timezone.now())
+
     if not updated:
         return Response(
             {"error": {"code": "message_not_retryable", "message": "This message cannot be retried.", "fields": {}}},
             status=status.HTTP_404_NOT_FOUND,
         )
+
+    transaction.on_commit(lambda: dispatch_due_reminders.delay())
     return Response({"scheduled": True})
 
 

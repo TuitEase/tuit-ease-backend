@@ -1,7 +1,9 @@
 from django.db import models
+from django.db.models import Q
 
 from bookings.models import Booking, Student
 from classes.models import Session
+from payments.models import Installment
 
 
 class Reminder(models.Model):
@@ -12,6 +14,7 @@ class Reminder(models.Model):
         HOUR_BEFORE = "hour_before", "One hour before"
         THANK_YOU = "thank_you", "After the class",
         CLASS_ANOUCEMENT = "class_anouncement", "Class Anouncement"
+        PAYMENT_DUE = "payment_due", "Payment due"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -22,6 +25,9 @@ class Reminder(models.Model):
 
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="reminders", null=True)
     session = models.ForeignKey(Session, null=True, blank=True, on_delete=models.CASCADE, related_name="reminders")
+    installment = models.ForeignKey(
+        Installment, null=True, blank=True, on_delete=models.CASCADE, related_name="reminders"
+    )
     kind = models.CharField(max_length=20, choices=Kind.choices)
     scheduled_for = models.DateTimeField(db_index=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
@@ -31,11 +37,18 @@ class Reminder(models.Model):
     error = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True, null=True)
 
-    message_body = models.TextField(null=True)
+    message_body = models.TextField(null=True, blank=True)
     
     class Meta:
         ordering = ["scheduled_for"]
         unique_together = [("booking", "session", "kind")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["installment", "kind"],
+                condition=Q(installment__isnull=False),
+                name="one_reminder_per_installment_kind",
+            )
+        ]
 
 class MessageLog(models.Model):
     class Direction(models.TextChoices):

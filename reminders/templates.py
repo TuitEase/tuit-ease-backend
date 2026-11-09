@@ -68,9 +68,26 @@ def local_dt(dt, host):
     return dt.astimezone(ZoneInfo(host.timezone or settings.TIME_ZONE))
 
 
+def is_enabled(kind, host):
+    overrides = getattr(host, "reminder_overrides", {})
+    override = overrides.get(kind) if isinstance(overrides, dict) else None
+    return not isinstance(override, dict) or override.get("enabled", True) is not False
+
+
 def render(kind, host, context):
     """Return the message body, or None when the host disabled this kind."""
+    if not is_enabled(kind, host):
+        return None
     template = DEFAULTS[kind]
+    overrides = getattr(host, "reminder_overrides", {})
+    override = overrides.get(kind) if isinstance(overrides, dict) else None
+    if (
+        kind != "payment_due"
+        and isinstance(override, dict)
+        and isinstance(override.get("template"), str)
+        and override["template"].strip()
+    ):
+        template = override["template"]
 
     class _Safe(dict):
         def __missing__(self, key):

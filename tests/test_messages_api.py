@@ -89,6 +89,7 @@ def test_activity_and_preview_return_current_reminder_templates(host_client, mak
         f"/api/host/classes/{ce.pk}/announcement/preview/?text=Bring%20a%20towel&student_id={booking.student_id}"
     ).data
     assert draft["in_template"] is False
+    assert draft["template_approved"] is False
     assert "Bring a towel" in draft["rendered_text"]
 
 

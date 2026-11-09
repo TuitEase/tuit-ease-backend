@@ -125,6 +125,9 @@ class ClassEventSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         host = self.context["request"].user.host
+        if host.suspended:
+            raise serializers.ValidationError({"host": "Your account is suspended. You cannot create or edit classes."})
+        
         price = attrs.get("price", getattr(self.instance, "price", 0))
         published = attrs.get("is_published", getattr(self.instance, "is_published", True))
         if published and price and price > 0:
@@ -206,32 +209,17 @@ class ClassEventViewSet(viewsets.ModelViewSet):
     
     @action(detail=True, methods=['POST'], url_path='reminders/send')
     def message_class(self, request, *args, **kwargs):
-        MESSAGE_CAP_PER_DAY = settings.MESSAGE_CAP_PER_DAY
-        ce = self.get_object()
-        total_sent_today = ce.bookings.aggregate(
-            total=Count(
-                'reminders',
-                filter=Q(
-                    reminders__sent_at__gte=timezone.now().replace(hour=0, minute=0, second=0, microsecond=0),
-                    reminders__status=Reminder.Status.SENT
-                )
-            )
+        self.get_object()
+        return Response(
+            {
+                "error": {
+                    "code": "template_not_approved",
+                    "message": "Class announcements are unavailable until an approved WhatsApp template is configured.",
+                    "fields": {},
+                }
+            },
+            status=status.HTTP_409_CONFLICT,
         )
-        total = total_sent_today['total'] or 0
-        if total >= MESSAGE_CAP_PER_DAY:
-            return Response({"detail": "Mex message for today exceeded, try again tomorrow"})
-
-        bookings = ce.bookings.all()
-        with transaction.atomic():
-            for booking in bookings:
-                if booking.status != Booking.Status.ACTIVE:
-                    continue
-                message = request.data.get("message", "")
-                if not message:
-                    return Response({"detail": "Message is required"}, status=status.HTTP_400_BAD_REQUEST)
-                transaction.on_commit(lambda b=booking, m=message: self.save_reminder(b, m, Reminder.Kind.CLASS_ANOUCEMENT))
-        
-        return Response({"detail": "Message sent to all students"}, status=status.HTTP_201_CREATED)
         
 
     @action(detail=True, methods=['GET'], url_path='reminders/activity')

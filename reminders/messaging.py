@@ -28,6 +28,13 @@ class SendResult:
     error: str = ""
 
 
+def payment_template_is_configured() -> bool:
+    return bool(
+        getattr(settings, "WHATSAPP_PAYMENT_TEMPLATE_APPROVED", False)
+        and getattr(settings, "WHATSAPP_PAYMENT_TEMPLATE_NAME", "").strip()
+    )
+
+
 def _send_whatsapp(phone: str, body: str) -> None:
     provider = settings.WHATSAPP_PROVIDER
     if provider == "console":
@@ -88,3 +95,70 @@ def send_message(phone: str, body: str, student=None, respect_opt_out: bool = Tr
         MessageLog.objects.create(direction="out", channel=channel, phone=phone, student=student, body=body, ok=True)
         return SendResult(ok=True, channel=channel)
     return SendResult(ok=False, error="; ".join(errors)[:255])
+
+
+def send_approved_template(
+    phone: str,
+    template_name: str,
+    language: str,
+    parameters: list[str],
+    body: str,
+    student=None,
+) -> SendResult:
+    """Send an approved WhatsApp template; never substitute free-form WhatsApp text."""
+    if student is not None and student.whatsapp_opt_out:
+        return SendResult(ok=False, skipped=True, error="student opted out")
+
+    if not payment_template_is_configured():
+        return SendResult(ok=False, skipped=True, error="payment template is not approved")
+
+    try:
+        if settings.WHATSAPP_PROVIDER == "console":
+            logger.info("[whatsapp template %s -> %s] %s", template_name, phone, body)
+        elif settings.WHATSAPP_PROVIDER == "cloud":
+            url = f"https://graph.facebook.com/v20.0/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
+            response = requests.post(
+                url,
+                headers={"Authorization": f"Bearer {settings.WHATSAPP_API_TOKEN}"},
+                json={
+                    "messaging_product": "whatsapp",
+                    "to": phone,
+                    "type": "template",
+                    "template": {
+                        "name": template_name,
+                        "language": {"code": language},
+                        "components": [{
+                            "type": "body",
+                            "parameters": [
+                                {"type": "text", "text": value} for value in parameters
+                            ],
+                        }],
+                    },
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+        else:
+            raise RuntimeError(f"Unknown WHATSAPP_PROVIDER: {settings.WHATSAPP_PROVIDER}")
+    except Exception as exc:
+        logger.warning("Approved WhatsApp template send failed for %s: %s", phone, exc)
+        MessageLog.objects.create(
+            direction="out",
+            channel="whatsapp",
+            phone=phone,
+            student=student,
+            body=body,
+            ok=False,
+            error=str(exc)[:255],
+        )
+        return SendResult(ok=False, channel="whatsapp", error=str(exc)[:255])
+
+    MessageLog.objects.create(
+        direction="out",
+        channel="whatsapp",
+        phone=phone,
+        student=student,
+        body=body,
+        ok=True,
+    )
+    return SendResult(ok=True, channel="whatsapp")

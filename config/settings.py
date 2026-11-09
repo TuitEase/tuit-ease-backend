@@ -1,4 +1,4 @@
-"""Django settings for TuitEase (working name), a class and workshop automation platform."""
+"""Django settings for TuitEase, a class and workshop automation platform."""
 
 import os
 import dj_database_url
@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "bookings",
     "payments",
     "reminders",
+    "admin"
 ]
 
 MIDDLEWARE = [
@@ -46,6 +47,13 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://localhost:3001",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -117,7 +125,7 @@ else:
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.TokenAuthentication",
-        "rest_framework.authentication.SessionAuthentication",
+        # "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
@@ -161,6 +169,9 @@ SMS_PROVIDER = env("SMS_PROVIDER", "console")
 WHATSAPP_API_TOKEN = env("WHATSAPP_API_TOKEN", "")
 WHATSAPP_PHONE_NUMBER_ID = env("WHATSAPP_PHONE_NUMBER_ID", "")
 WHATSAPP_VERIFY_TOKEN = env("WHATSAPP_VERIFY_TOKEN", "")
+WHATSAPP_PAYMENT_TEMPLATE_APPROVED = env("WHATSAPP_PAYMENT_TEMPLATE_APPROVED", "0") == "1"
+WHATSAPP_PAYMENT_TEMPLATE_NAME = env("WHATSAPP_PAYMENT_TEMPLATE_NAME", "")
+WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE = env("WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE", "en")
 SMS_API_KEY = env("SMS_API_KEY", "")
 SMS_SENDER_ID = env("SMS_SENDER_ID", "TuitEase")
 
