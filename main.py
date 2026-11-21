@@ -6,3 +6,4 @@ def lengthOfLastWord(s: str) -> int:
 if __name__ == "__main__":
     result = lengthOfLastWord(s="   fly me   to   the moon  ")
     print(result) 
+

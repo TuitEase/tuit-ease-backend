@@ -300,7 +300,6 @@ class ClassEventViewSet(viewsets.ModelViewSet):
                 )
             session.delete()
             self._renumber_sessions(self.get_object())
-            session.delete()
             return Response(status=204)
         ser = SessionSerializer(session, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)

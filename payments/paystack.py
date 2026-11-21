@@ -43,7 +43,6 @@ def initialize_transaction(
     if transaction_charge is not None:
         payload["transaction_charge"] = int(transaction_charge)
     try:
-        print(f'Payload: {payload}')
         resp = requests.post(f"{settings.PAYSTACK_BASE_URL}/transaction/initialize", json=payload, headers=_headers(), timeout=20)
         data = resp.json()
     except (requests.RequestException, ValueError) as exc:

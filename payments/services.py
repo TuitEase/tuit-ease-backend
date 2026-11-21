@@ -42,7 +42,7 @@ def initialize_payment(booking: Booking, installment: Installment | None = None)
         processing_fee=quote.processing_fee,
         platform_percent=percent,
     )
-    email = booking.student.email or f"{booking.student.phone}@students.tuitease.app"
+    email = booking.student.email or f"ogennaisrael@gmail.com"
     try:
         data = paystack.initialize_transaction(
             email=email,
@@ -66,8 +66,6 @@ def initialize_payment(booking: Booking, installment: Installment | None = None)
 @transaction.atomic
 def apply_successful_payment(reference: str, amount_kobo: int | None = None):
     """Mark a payment successful. Idempotent: repeated webhooks and verify calls change nothing.
-
-    Returns the Payment, or None when the reference is unknown or the amount does not match.
     """
     try:
         payment = Payment.objects.select_for_update().select_related("booking").get(reference=reference)
